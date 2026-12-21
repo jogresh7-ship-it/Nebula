@@ -55,6 +55,37 @@ async function fetchFromAniListWeb(body) {
   return mediaFromResponse(res);
 }
 
+// Used when AniList refuses the request (it can reject cloud hosts). Builds the same
+// shape from ani.zip and Jikan (MyAnimeList).
+async function fetchFallback(id, idMal) {
+  const get = (url) => fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const zip = await get(`https://api.ani.zip/mappings?anilist_id=${id}`);
+  const malId = idMal ?? zip?.mappings?.mal_id ?? null;
+  const mal = malId ? (await get(`https://api.jikan.moe/v4/anime/${malId}`))?.data : null;
+  const title = {
+    english: mal?.title_english ?? zip?.titles?.en ?? null,
+    romaji: mal?.title ?? zip?.titles?.["x-jat"] ?? null,
+    native: mal?.title_japanese ?? zip?.titles?.ja ?? null,
+  };
+  if (!title.english && !title.romaji) return null;
+  const year = mal?.year ?? mal?.aired?.prop?.from?.year ?? null;
+  const format = { TV: "TV", Movie: "MOVIE", OVA: "OVA", ONA: "ONA", Special: "SPECIAL" };
+  const status = { "Finished Airing": "FINISHED", "Currently Airing": "RELEASING", "Not yet aired": "NOT_YET_RELEASED" };
+  const type = mal?.type ?? zip?.mappings?.type;
+  return {
+    idMal: malId,
+    title,
+    status: status[mal?.status],
+    format: format[type] ?? type ?? null,
+    episodes: mal?.episodes ?? zip?.episodeCount ?? null,
+    seasonYear: year,
+    startDate: year ? { year } : null,
+    genres: (mal?.genres ?? []).map((g) => g.name),
+    synonyms: mal?.title_synonyms ?? [],
+  };
+}
+
 async function fetchFromAniList(id) {
   const fullQuery = `query($id:Int){Media(id:$id,type:ANIME){id idMal title{english romaji native} status format episodes seasonYear startDate{year} genres synonyms nextAiringEpisode{episode airingAt timeUntilAiring}}}`;
   const body = JSON.stringify({ query: fullQuery, variables: { id } });
@@ -63,7 +94,8 @@ async function fetchFromAniList(id) {
     headers: { "Content-Type": "application/json", "Accept": "application/json", "User-Agent": UA },
     body,
   }).catch(() => null);
-  return await mediaFromResponse(res) ?? fetchFromAniListWeb(body);
+  if (!res?.ok) console.error(`AniList API returned ${res?.status ?? "no response"}`);
+  return await mediaFromResponse(res) ?? await fetchFromAniListWeb(body).catch(() => null);
 }
 
 async function getMedia(anilistId) {
@@ -78,7 +110,7 @@ async function getMedia(anilistId) {
       return r.json();
     }).catch(() => null);
 
-    const al = await fetchFromAniList(id);
+    const al = await fetchFromAniList(id) ?? await fetchFallback(id, arm?.myanimelist);
     if (!al) throw new Error(`No data found for AniList ID ${id}`);
     const media = {
       id,
