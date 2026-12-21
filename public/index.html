@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nebula API</title><link rel="icon" href="/logo.svg">
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0b0b14;color:#e8e8f5;font:16px/1.6 system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:24px 18px 64px}h1{font-size:clamp(2.2rem,8vw,3.6rem);margin:.6em 0 0;background:linear-gradient(90deg,#8b5cf6,#3b82f6);-webkit-background-clip:text;color:transparent}
+h2{margin-top:2.2em;border-bottom:1px solid #252540}a{color:#93a5ff}.c{position:relative}pre{background:#141424;border:1px solid #252540;border-radius:10px;padding:14px;overflow:auto}
+button{position:absolute;top:8px;right:8px;background:#6d5cf6;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer}dt{font-family:monospace;color:#b9a6ff;margin-top:14px;overflow-wrap:anywhere}dd{margin:0}
+html{scroll-behavior:smooth}nav{display:flex;flex-wrap:wrap;gap:16px;align-items:center}nav img{width:32px}nav a{text-decoration:none}main{animation:in .6s ease}@keyframes in{from{opacity:0;transform:translateY(8px)}}@media(prefers-reduced-motion:reduce){main{animation:none}html{scroll-behavior:auto}}
+</style></head><body><main>
+<nav><img src="/logo.svg" alt="Nebula logo"><a href="/">Home</a><a href="/docs">Documentation</a><a href="#endpoints">Endpoints</a><a href="#providers">Providers</a><a href="#streaming">Streaming</a><a href="#deploy">Deploy</a></nav>
+<h1>Nebula API</h1>
+<p>Anime ID mapping, episode lists and sub/dub stream lookup by AniList ID. <a href="/docs">Full reference →</a></p>
+<h2 id="providers">Providers</h2>
+<p>anihq · reanime · anikoto · animegg · animenosub · anizone · pahenime · animesalt · kaa · animedunya · animeonsen · anipm · animeheaven · mmani</p>
+<h2 id="endpoints">Endpoints</h2>
+<dl>
+<dt>GET /search/:query</dt><dd>Find an anime and its AniList ID.</dd>
+<dt>GET /map/:anilistId</dt><dd>IDs for the title on other sites.</dd>
+<dt>GET /episodes/:provider[/:provider…]/:anilistId?map=true|false</dt><dd>Episodes from chosen providers (recommended).</dd>
+<dt>GET /episodes/:anilistId</dt><dd>All providers at once. Too heavy for the Workers Free plan.</dd>
+<dt>GET /watch/:provider/:anilistId/sub|dub/:provider-:episode</dt><dd>Streams and subtitles for one episode.</dd>
+<dt>GET /stream/reanime/:id/sub|dub/:ep · /stream/animesalt/:slug/sub|dub · /stream/pahenime?…</dt><dd>Stream helpers. Use the URLs returned by watch responses.</dd>
+</dl>
+<h2>Examples</h2>
+<div class="c"><pre>/map/16498
+/episodes/anizone/anihq/16498
+/watch/anihq/16498/sub/anihq-1</pre><button>Copy</button></div>
+<p>Error response (unknown provider, status 400):</p>
+<div class="c"><pre>{
+  "error": "No valid providers specified",
+  "unknown": ["nope"]
+}</pre><button>Copy</button></div>
+<p>A failed provider does not fail the others:</p>
+<div class="c"><pre>{
+  "anizone": { "error": "anizone timed out after 25000 ms" }
+}</pre><button>Copy</button></div>
+<p>Status codes: 200 success, 400 bad providers, 404 unknown watch route, 500 upstream or internal error.</p>
+<h2 id="streaming">Streaming</h2>
+<p>Search, pick an episode list, then call its watch URL. The response holds the provider’s sources and subtitles. Play HLS with hls.js, DASH with dash.js and MP4 with a video element. Some sources also need the headers or referer given in the response.</p>
+<h2 id="deploy">Deploy</h2>
+<p>Push to GitHub, then Cloudflare → Workers &amp; Pages → Create → Pages → connect the repository. Build command: <code>npm ci</code>. Output directory: <code>public</code>.</p>
+<p>For AniPm, Pahenime, AnimeNoSub and Mmani, also run the included Dockerfile on a container host and set <code>BACKEND_URL</code> to its address.</p>
+<h2>Status and limitations</h2>
+<p>Providers are third-party sites and can change or block requests at any time. Cloudflare cannot imitate a browser TLS fingerprint and SOCKS/HTTP proxies are unavailable there. The Free plan allows 50 subrequests and 10 ms CPU per request.</p>
+</main><script>document.querySelectorAll("button").forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.previousElementSibling.textContent);b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1200)})</script></body></html>
