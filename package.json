@@ -1,0 +1,23 @@
+{
+  "name": "nebula-api",
+  "version": "2.3.0",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "test:providers": "node scripts/provider-check.js",
+    "dev": "wrangler pages dev",
+    "deploy": "wrangler pages deploy"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "socks": "^2.8.11",
+    "sval": "^0.6.3",
+    "undici": "^6.29.1",
+    "wreq-js": "^3.2.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.2"
+  }
+}

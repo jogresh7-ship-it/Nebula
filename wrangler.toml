@@ -1,0 +1,8 @@
+name = "nebula-api"
+pages_build_output_dir = "public"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+API_VERSION = "2.3"
+CACHE_ENABLED = "true"
