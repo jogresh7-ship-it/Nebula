@@ -8,16 +8,16 @@ export const UA =
 const RELATION_FRAGMENT = `edges{relationType(version:2) node{id type episodes relations{edges{relationType(version:2) node{id type episodes relations{edges{relationType(version:2) node{id type episodes relations{edges{relationType(version:2) node{id type episodes}}}}}}}}}}}`;
 
 export async function fetchHtml(url, headers = {}) {
-  const res = await fetch(url, {
+  return scrapeText(url, {
     headers: {
       "User-Agent": UA,
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": "en-US,en;q=0.9",
       ...headers,
     },
+    timeoutMs: 15_000,
+    maxBytes: 3 * 1024 * 1024,
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
-  return res.text();
 }
 
 export function decodeEntities(s = "") {
@@ -473,16 +473,35 @@ export async function findTopSlugs(titles, searchFn, n = 6) {
 }
 
 async function anilistQuery(query, variables) {
-  const res = await fetch("https://graphql.anilist.co", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ query, variables }),
-  });
-  if (!res.ok) throw new Error(`AniList HTTP ${res.status}`);
-  const json = await res.json();
-  if (json.errors?.length) throw new Error(`AniList: ${json.errors[0].message}`);
+  const { text } = await scrapeRequest(
+    "https://graphql.anilist.co",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ query, variables }),
+      timeoutMs: 12_000,
+      maxBytes: 1_000_000,
+    }
+  );
+
+  let json;
+
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error("AniList returned invalid JSON");
+  }
+
+  if (json.errors?.length) {
+    throw new Error(`AniList: ${json.errors[0].message}`);
+  }
+
   return json.data;
 }
+
 
 function computePrequelOffset(relations, depth = 0) {
   if (!relations || depth > 5) return 0;
