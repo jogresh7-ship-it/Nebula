@@ -195,11 +195,15 @@ async function resolveSeries(anilistId, ctx = {}) {
   const titles = buildTitles(media, ctx.anizip);
   const expected = expectedCount(media, ctx.anizip);
   const discovered = new Map();
+  let searchError;
   await Promise.all(searchQueries(titles).map(async (query) => {
     try {
       for (const candidate of await search(query)) if (!discovered.has(candidate.slug)) discovered.set(candidate.slug, candidate);
-    } catch {}
+    } catch (e) {
+      searchError = e;
+    }
   }));
+  if (!discovered.size && searchError) throw new Error(`AniZone search failed: ${searchError.message}`);
   const valid = [...discovered.values()]
     .map((candidate) => validateCandidate(candidate, media, titles, expected))
     .filter(Boolean)
