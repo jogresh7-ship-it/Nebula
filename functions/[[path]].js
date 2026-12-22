@@ -17,6 +17,29 @@ function corsHeaders(request, env) {
   return headers;
 }
 
+// Successful lookups are kept at the Cloudflare edge for 5 minutes (see Cache-Control).
+// Watch and stream links can expire, so they are never cached here.
+const CACHEABLE = /^\/(search|map|episodes)\//;
+
+async function handle(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const cache = request.method === "GET" && CACHEABLE.test(url.pathname) ? globalThis.caches?.default : null;
+
+  const hit = await cache?.match(request.url);
+  if (hit) return hit;
+
+  const response = needsBackend(url.pathname, env)
+    ? await forwardToBackend(request, env)
+    : await requestContext.run(context, () => worker.fetch(request, { ...env, context }));
+
+  // Do not keep a response in which any provider failed.
+  if (cache && response.status === 200 && !(await response.clone().text()).includes('"error"')) {
+    context.waitUntil(cache.put(request.url, response.clone()));
+  }
+  return response;
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const cors = corsHeaders(request, env);
@@ -26,9 +49,7 @@ export async function onRequest(context) {
     response = new Response(null, { status: 204 });
   } else {
     try {
-      response = needsBackend(new URL(request.url).pathname, env)
-        ? await forwardToBackend(request, env)
-        : await requestContext.run(context, () => worker.fetch(request, { ...env, context }));
+      response = await handle(context);
     } catch (error) {
       console.error(error);
       response = Response.json({ error: error.message }, { status: 500 });
