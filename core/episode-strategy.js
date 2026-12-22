@@ -72,7 +72,7 @@ function orderEpisodeFields(data) {
   return { ...data, episodes };
 }
 
-const PROVIDER_TIMEOUT_MS = Number(process.env.PROVIDER_TIMEOUT_MS) || 25_000;
+const PROVIDER_TIMEOUT_MS = Number(process.env.PROVIDER_TIMEOUT_MS) || 10_000;
 
 function withTimeout(name, fn) {
   let timer;
@@ -86,7 +86,7 @@ async function safe(label, fn) {
   const run = fn;
   fn = () => withTimeout(label, run);
   try   { return { ok: true,  data: orderEpisodeFields(await fn()) }; }
-  catch (e) { console.error(`[ep:${label}]`, e.message); return { ok: false, error: e.message, stack: e.stack }; }
+  catch (e) { console.error(`[ep:${label}]`, e.message); return { ok: false, error: e.message }; }
 }
 
 const PROVIDER_ALIASES = {
@@ -144,7 +144,7 @@ export async function buildFilteredEpisodesWithCache(anilistId, providers, media
   const pairs = await Promise.all(
     [...providers].map(async (name) => {
       const result = await safe(name, fns[name]);
-      return [name, result.ok ? result.data : { error: result.error, stack: result.stack }];
+      return [name, result.ok ? result.data : { error: result.error }];
     })
   );
 
@@ -173,19 +173,19 @@ export async function buildEpisodesWithCache(anilistId, media, anizip) {
   ]);
 
   return {
-    anihq:       anihq.ok       ? anihq.data       : { error: anihq.error,       stack: anihq.stack },
-    reanime:     reanime.ok     ? reanime.data     : { error: reanime.error,     stack: reanime.stack },
-    anikoto:     anikoto.ok     ? anikoto.data     : { error: anikoto.error,     stack: anikoto.stack },
-    animegg:     animegg.ok     ? animegg.data     : { error: animegg.error,     stack: animegg.stack },
-    animenosub:  animenosub.ok  ? animenosub.data  : { error: animenosub.error,  stack: animenosub.stack },
-    anizone:     anizone.ok     ? anizone.data     : { error: anizone.error,     stack: anizone.stack },
-    pahenime:    pahenime.ok    ? pahenime.data    : { error: pahenime.error,    stack: pahenime.stack },
-    kaa:         kaa.ok         ? kaa.data         : { error: kaa.error,         stack: kaa.stack },
-    animedunya:  animedunya.ok  ? animedunya.data  : { error: animedunya.error,  stack: animedunya.stack },
-    animeonsen:  animeonsen.ok  ? animeonsen.data  : { error: animeonsen.error,  stack: animeonsen.stack },
-    anipm:       anipm.ok       ? anipm.data       : { error: anipm.error,       stack: anipm.stack },
-    animeheaven: animeheaven.ok ? animeheaven.data : { error: animeheaven.error, stack: animeheaven.stack },
-    mmani:       mmani.ok       ? mmani.data       : { error: mmani.error,       stack: mmani.stack },
-    animesalt:   animesalt.ok   ? animesalt.data   : { error: animesalt.error,   stack: animesalt.stack },
+    anihq:       anihq.ok       ? anihq.data       : { error: anihq.error },
+    reanime:     reanime.ok     ? reanime.data     : { error: reanime.error },
+    anikoto:     anikoto.ok     ? anikoto.data     : { error: anikoto.error },
+    animegg:     animegg.ok     ? animegg.data     : { error: animegg.error },
+    animenosub:  animenosub.ok  ? animenosub.data  : { error: animenosub.error },
+    anizone:     anizone.ok     ? anizone.data     : { error: anizone.error },
+    pahenime:    pahenime.ok    ? pahenime.data    : { error: pahenime.error },
+    kaa:         kaa.ok         ? kaa.data         : { error: kaa.error },
+    animedunya:  animedunya.ok  ? animedunya.data  : { error: animedunya.error },
+    animeonsen:  animeonsen.ok  ? animeonsen.data  : { error: animeonsen.error },
+    anipm:       anipm.ok       ? anipm.data       : { error: anipm.error },
+    animeheaven: animeheaven.ok ? animeheaven.data : { error: animeheaven.error },
+    mmani:       mmani.ok       ? mmani.data       : { error: mmani.error },
+    animesalt:   animesalt.ok   ? animesalt.data   : { error: animesalt.error },
   };
 }
